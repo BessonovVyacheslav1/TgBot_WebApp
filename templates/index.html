@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Telegram</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body { background: #000; color: #ccc; font-family: sans-serif; margin: 0; padding: 0; }
+        .chat-item { border-bottom: 1px solid #333; padding: 10px; display: block; text-decoration: none; color: inherit; }
+        .avatar { float: left; margin-right: 10px; border: 1px solid #444; background: #222; }
+        .info { overflow: hidden; }
+        .name { color: #4db8ff; font-weight: bold; }
+        .preview { color: #888; font-size: 0.9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .unread { background: red; color: white; padding: 0 4px; font-size: 11px; border-radius: 2px; }
+    </style>
+</head>
+<body>
+    <div style="background: #222; padding: 10px; border-bottom: 1px solid #4db8ff;">
+        <b style="color: #fff;">Telegram Chats</b>
+    </div>
+
+    {% for chat in chats %}
+    <a href="/chat/{{ chat.id }}" class="chat-item">
+        <img src="/media/avatar_{{ chat.id }}.jpg" 
+	     width="32" height="32" class="avatar">
+        
+        <div class="info">
+            <span class="name">{{ chat.name|safe }}</span>
+            {% if chat.unread > 0 %}
+                <span class="unread">+{{ chat.unread }}</span>
+            {% endif %}
+            <div class="preview">{{ chat.last_text }}</div>
+        </div>
+    </a>
+    {% endfor %}
+
+    <div style="padding: 20px; text-align: center;">
+        <a href="/logout" style="color: #666; font-size: 12px;">Выйти</a>
+    </div>
+</body>
+</html>
+

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Чат: {{ user_name }}</title>
+    <style>
+        body { background: #000; color: #eee; font-family: sans-serif; font-size: 13px; margin: 0; padding: 1px; }
+        a { color: #4db8ff; }
+        .msg { margin-bottom: 2px; padding: 2px; border: 1px solid #333; border-radius: 2px; }
+        .msg-my { background: #111; }
+        .msg-other { background: #222; }
+        .meta { font-size: 11px; margin-bottom: 1px; }
+        .meta-name-my { color: #a6e22e; font-weight: bold; }
+        .meta-name-other { color: #4db8ff; font-weight: bold; }
+        .meta-time { color: #666; margin-left: 3px; }
+        .del-btn { color: #f44; text-decoration: none; float: right; }
+    </style>
+</head>
+<body>
+
+<a name="top"></a>
+
+<!-- ========================================= -->
+<!-- БЛОК ВЕРХНЕЙ ПАНЕЛИ: навигация и аватар    -->
+<!-- ========================================= -->
+<div style="background:#222;border-bottom:1px solid #4db8ff;padding:2px;font-size:12px;white-space:nowrap;overflow:hidden;">
+    <a href="/" style="color:#4db8ff;text-decoration:none;">&lt;</a>
+    <a href="#bottom" style="color:#80ff00;text-decoration:none;margin-left:6px;">&darr;</a>
+    <img src="/media/avatar_{{ user_id }}.jpg" width="18" height="18" style="border:1px solid #555;vertical-align:middle;margin:0 6px;">
+    <b style="color:#fff;vertical-align:middle;">{{ user_name|safe }}</b>
+
+    <!-- Пагинация в компактном виде: << < [тек/всего] > >> -->
+    <span style="margin-left:10px;color:#888;">
+    {% if total_pages > 1 %}
+        <a href="?page=1" style="color:#4db8ff;text-decoration:none;">&lt;&lt;</a>
+        {% if current_page > 1 %}
+            <a href="?page={{ current_page - 1 }}" style="color:#4db8ff;text-decoration:none;">&lt;</a>
+        {% endif %}
+        
+        <b style="color:#80ff00;margin:0 4px;">[{{ current_page }}/{{ total_pages }}]</b>
+        
+        {% if current_page < total_pages %}
+            <a href="?page={{ current_page + 1 }}" style="color:#4db8ff;text-decoration:none;">&gt;</a>
+        {% endif %}
+        <a href="?page={{ total_pages }}" style="color:#4db8ff;text-decoration:none;">&gt;&gt;</a>
+    {% else %}
+        <span style="color:#666;">[1/1]</span>
+    {% endif %}
+    </span>
+</div>
+
+<!-- ========================================= -->
+<!-- БЛОК СООБЩЕНИЙ                            -->
+<!-- ========================================= -->
+<div id="chat-box">
+    {% for msg in messages %}
+        <!-- Разделитель дат (если день сменился) -->
+        {% if msg.date_label %}
+        <div style="text-align: center; color: #888; font-size: 11px; margin: 6px 0 2px 0;">
+            {{ msg.date_label }}
+        </div>
+        {% endif %}
+
+        <!-- Одно сообщение -->
+        <div class="msg {% if msg.is_bot %}msg-my{% else %}msg-other{% endif %}">
+            <div class="meta">
+                <!-- Кнопка «Ответить» (только для сообщений с tg_msg_id) -->
+                {% if msg.tg_msg_id %}
+                <a href="?page={{ current_page }}&reply_to={{ msg.tg_msg_id }}&reply_name={{ 'Я' if msg.is_bot else (msg.user_name|striptags or 'Unknown') }}#bottom" style="color:#a6e22e; float:right; margin-right:6px; text-decoration:none;">[Отв]</a>
+                {% endif %}
+
+                <!-- Кнопка удаления -->
+                <a href="/delete/{{ user_id }}/{{ msg.id }}" class="del-btn">[x]</a>
+
+                <!-- Выбор реакции -->
+                <form action="/react" method="POST" style="display:inline; float:right; margin-right:4px;">
+                    <input type="hidden" name="user_id" value="{{ user_id }}">
+                    <input type="hidden" name="msg_id" value="{{ msg.id }}">
+                    <select name="reaction" onchange="this.form.submit()" style="font-size:10px; background:#111; color:#a6e22e; border:1px solid #444; height:16px; padding:0;">
+                        <option value="">:)</option>
+                        <option value="👍">like</option>
+                        <option value="❤">&lt;3</option>
+                        <option value="🔥">fire</option>
+                        <option value="😁">:-D</option>
+                        <option value="😢">:'(</option>
+                        <option value="💩">poop</option>
+                    </select>
+                </form>
+
+                <!-- Имя отправителя (корректное отображение с safe-фильтром) -->
+                <span class="{% if msg.is_bot %}meta-name-my{% else %}meta-name-other{% endif %}">
+                    {% if msg.is_bot %}Я{% else %}{{ msg.user_name|safe or 'Unknown' }}{% endif %}
+                </span>
+                <span class="meta-time">{{ msg.timestamp[11:16] if msg.timestamp else '' }}</span>
+            </div>
+            <!-- Текст сообщения -->
+            <div style="clear: both; line-height: 1.15;">{{ msg.text|safe }}</div>
+        </div>
+    {% endfor %}
+</div>
+
+<div id="bottom"></div>
+
+<!-- ========================================= -->
+<!-- БЛОК ПРЕДПРОСМОТРА ОТВЕТА                 -->
+<!-- ========================================= -->
+{% if reply_to %}
+<div style="background:#222; padding:2px; margin-bottom:2px; font-size:11px; color:#aaa;">
+    Ответ: <b style="color:#fff;">{{ reply_name }}</b>
+    <a href="?page={{ current_page }}#bottom" style="color:#f44; float:right; text-decoration:none;">[Отм]</a>
+</div>
+{% endif %}
+
+<!-- ========================================= -->
+<!-- ФОРМА ОТПРАВКИ (в одну строку)            -->
+<!-- ========================================= -->
+<form action="/send" method="POST" enctype="multipart/form-data" style="margin: 0;">
+    <input type="hidden" name="user_id" value="{{ user_id }}">
+    <input type="hidden" name="reply_to" value="{{ reply_to }}">
+    <table width="100%" cellpadding="2" cellspacing="0">
+        <tr>
+            <!-- Поле ввода текста -->
+            <td width="*" style="padding-right:2px;">
+                <input type="text" name="text" id="msgInput" style="width:100%; background:#222; color:#fff; border:1px solid #555; padding:2px; font-family:sans-serif; font-size:12px;">
+            </td>
+
+            <!-- Кнопка отправки с транслитерацией (RU) -->
+            <td width="1" style="white-space:nowrap;">
+                <input type="submit" name="send_ru" value="RU" style="background:#444; color:#a6e22e; border:1px solid #777; padding:2px 4px; font-weight:bold;">
+            </td>
+
+            <!-- Обычная кнопка отправки (OK) -->
+            <td width="1" style="white-space:nowrap;">
+                <input type="submit" value="OK" style="background:#333; color:#fff; border:1px solid #777; padding:2px 6px; font-weight:bold;">
+            </td>
+
+            <!-- Выбор файла (фото) -->
+            <td width="1" style="white-space:nowrap;">
+                <input type="file" name="photo" accept="image/*" style="font-size:11px; width:50px; color:#ccc; background:#222; border:1px solid #555;">
+            </td>
+        </tr>
+    </table>
+</form>
+
+<!-- ========================================= -->
+<!-- НИЖНЯЯ ПАНЕЛЬ НАВИГАЦИИ                   -->
+<!-- ========================================= -->
+<div style="background:#222;border-top:1px solid #4db8ff;padding:4px 2px;font-size:12px;text-align:center;margin-top:4px;">
+    <a href="/" style="color:#4db8ff;text-decoration:none;">Главная</a> &nbsp;&nbsp;
+    <a href="#top" style="color:#80ff00;text-decoration:none;">▲</a> &nbsp;&nbsp;
+    {% if total_pages > 1 %}
+        <a href="?page=1" style="color:#4db8ff;text-decoration:none;">&lt;&lt;</a>
+        {% if current_page > 1 %}
+            <a href="?page={{ current_page - 1 }}" style="color:#4db8ff;text-decoration:none;">&lt;</a>
+        {% endif %}
+
+        <b style="color:#80ff00;margin:0 4px;">[{{ current_page }}/{{ total_pages }}]</b>
+
+        {% if current_page < total_pages %}
+            <a href="?page={{ current_page + 1 }}" style="color:#4db8ff;text-decoration:none;">&gt;</a>
+        {% endif %}
+        <a href="?page={{ total_pages }}" style="color:#4db8ff;text-decoration:none;">&gt;&gt;</a>
+    {% endif %}
+</div>
+
+<!-- ========================================= -->
+<!-- СКРИПТЫ: автообновление и Ctrl+Enter      -->
+<!-- ========================================= -->
+<script>
+    let last_id = {{ last_id }};
+    let userId = {{ user_id }};
+    let chatBox = document.getElementById('chat-box');
+
+    function pollMessages() {
+        let formData = new FormData();
+        formData.append('user_id', userId);
+        formData.append('last_id', last_id);
+
+        fetch('/poll?rnd=' + Math.random(), {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.html) {
+                chatBox.insertAdjacentHTML('beforeend', data.html);
+                last_id = data.last_id;
+                document.getElementById('bottom').scrollIntoView();
+            }
+        })
+        .catch(err => console.error(err));
+    }
+
+    document.getElementById('msgInput').addEventListener('keydown', function(e) {
+        if (e.ctrlKey && e.keyCode === 13) {
+            e.preventDefault();
+            this.form.submit();
+        }
+    });
+
+    {% if current_page == 1 %}
+        setInterval(pollMessages, 4000);
+        window.onload = function() { document.getElementById('bottom').scrollIntoView(); };
+    {% endif %}
+</script>
+</body>
+</html>
